@@ -5,8 +5,10 @@ import org.slf4j.LoggerFactory;
 import ua.beauty.io.ServiceLoader;
 import ua.beauty.model.BeautyClient;
 import ua.beauty.model.BeautyService;
+import ua.beauty.model.Master;
 import ua.beauty.model.ServiceCategory;
 import ua.beauty.repository.ClientRepository;
+import ua.beauty.repository.GenericRepository;
 import ua.beauty.repository.ServiceRepository;
 import ua.beauty.repository.SortOrder;
 import ua.beauty.util.BeautyUtils;
@@ -56,8 +58,29 @@ public class Main {
         clientRepo.add(new BeautyClient("+380631234567", "Катерина Ткач", LocalDate.of(1988, 7, 22)));
         clientRepo.add(new BeautyClient("+380672223344", "Дарія Мельник", LocalDate.of(1998, 1, 19)));
 
-        System.out.printf("Послуг у ServiceRepository: %d | Клієнтів у ClientRepository: %d%n%n",
-                serviceRepo.size(), clientRepo.size());
+        GenericRepository<Master> masterRepo = new GenericRepository<>(Master.class, Master::employeeId);
+        masterRepo.add(new Master("EMP-001", "Іванна Шевченко", ServiceCategory.HAIRCUT));
+        masterRepo.add(new Master("EMP-002", "Катерина Бойко", ServiceCategory.MANICURE));
+
+        System.out.printf("Послуг: %d | Клієнтів: %d | Майстрів: %d%n%n",
+                serviceRepo.size(), clientRepo.size(), masterRepo.size());
+
+        // Identity lookup (found + not found) across all three repositories
+        System.out.println("--- 1.1. Пошук за ідентифікатором (знайдено / не знайдено) для всіх трьох репозиторіїв ---");
+        System.out.println("ServiceRepository [SRV-H01]: " + serviceRepo.findByIdentity("SRV-H01")
+                .map(BeautyService::getName).orElse("не знайдено"));
+        System.out.println("ServiceRepository [SRV-999]: " + serviceRepo.findByIdentity("SRV-999")
+                .map(BeautyService::getName).orElse("не знайдено"));
+
+        System.out.println("ClientRepository  [+380671112233]: " + clientRepo.findByIdentity("+380671112233")
+                .map(BeautyClient::name).orElse("не знайдено"));
+        System.out.println("ClientRepository  [+380000000000]: " + clientRepo.findByIdentity("+380000000000")
+                .map(BeautyClient::name).orElse("не знайдено"));
+
+        System.out.println("MasterRepository  [EMP-001]: " + masterRepo.findByIdentity("EMP-001")
+                .map(Master::fullName).orElse("не знайдено"));
+        System.out.println("MasterRepository  [EMP-999]: " + masterRepo.findByIdentity("EMP-999")
+                .map(Master::fullName).orElse("не знайдено") + "\n");
 
         // ----------------------------------------------------------------
         // 2. Natural order and domain comparators (including multi-level)
