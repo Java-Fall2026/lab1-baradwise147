@@ -2,9 +2,6 @@ package ua.beauty.io;
 
 import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -14,7 +11,7 @@ import java.util.Objects;
 
 /**
  * Generic file storage capable of serializing and deserializing lists of entities
- * to and from JSON and YAML files.
+ * to and from JSON and YAML files using shared {@link JsonMapperFactory} configuration.
  *
  * <p>Format is inferred from the file extension via {@link DataFormat}.
  * Java time types ({@code LocalDate}, {@code LocalDateTime}) are always written as ISO-8601 strings.</p>
@@ -23,9 +20,10 @@ import java.util.Objects;
  */
 public class FileStorage<T> {
 
+    private static final ObjectMapper SHARED_JSON_MAPPER = JsonMapperFactory.createJsonMapper();
+    private static final ObjectMapper SHARED_YAML_MAPPER = JsonMapperFactory.createYamlMapper();
+
     private final Class<T> type;
-    private final ObjectMapper jsonMapper;
-    private final ObjectMapper yamlMapper;
 
     /**
      * Creates a file storage instance for the given entity class.
@@ -34,8 +32,6 @@ public class FileStorage<T> {
      */
     public FileStorage(Class<T> type) {
         this.type = Objects.requireNonNull(type, "Entity type must not be null");
-        this.jsonMapper = configureMapper(new ObjectMapper());
-        this.yamlMapper = configureMapper(new ObjectMapper(new YAMLFactory()));
     }
 
     /**
@@ -76,15 +72,8 @@ public class FileStorage<T> {
     private ObjectMapper mapperFor(Path file) {
         DataFormat format = DataFormat.fromPath(file);
         return switch (format) {
-            case JSON -> jsonMapper;
-            case YAML -> yamlMapper;
+            case JSON -> SHARED_JSON_MAPPER;
+            case YAML -> SHARED_YAML_MAPPER;
         };
-    }
-
-    private static ObjectMapper configureMapper(ObjectMapper mapper) {
-        mapper.registerModule(new JavaTimeModule());
-        mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-        mapper.enable(SerializationFeature.INDENT_OUTPUT);
-        return mapper;
     }
 }

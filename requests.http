@@ -1,0 +1,180 @@
+@baseUrl = http://localhost:8080
+
+### ============================================================
+### SERVICES (/api/services)
+### ============================================================
+
+### 1. GET all services (200 OK)
+GET {{baseUrl}}/api/services
+Accept: application/json
+
+### 2. GET services with combined filters, sort, order, and pagination (200 OK)
+GET {{baseUrl}}/api/services?minPrice=500&sort=price&order=DESC&limit=5&offset=0
+Accept: application/json
+
+### 3. GET services by text search (200 OK)
+GET {{baseUrl}}/api/services?name=manicure
+Accept: application/json
+
+### 4. GET service statistics (200 OK)
+GET {{baseUrl}}/api/services/stats
+Accept: application/json
+
+### 5. GET service by identity (200 OK)
+GET {{baseUrl}}/api/services/SRV-H01
+Accept: application/json
+
+### 6. POST create valid service (201 Created + Location)
+POST {{baseUrl}}/api/services
+Content-Type: application/json
+
+{
+  "serviceCode": "SRV-N01",
+  "name": "Королівський СПА-ритуал",
+  "category": "MASSAGE",
+  "durationMinutes": 90,
+  "price": 1550.0
+}
+
+### 7. PUT update existing service (200 OK)
+PUT {{baseUrl}}/api/services/SRV-N01
+Content-Type: application/json
+
+{
+  "serviceCode": "SRV-N01",
+  "name": "Оновлений СПА-ритуал",
+  "category": "MASSAGE",
+  "durationMinutes": 120,
+  "price": 1950.0
+}
+
+### 8. DELETE service by identity (204 No Content)
+DELETE {{baseUrl}}/api/services/SRV-N01
+
+### ============================================================
+### CLIENTS (/api/clients)
+### ============================================================
+
+### 9. GET all clients sorted by birthDate DESC (200 OK)
+GET {{baseUrl}}/api/clients?sort=birthDate&order=DESC
+Accept: application/json
+
+### 10. GET clients filtered by date range and pagination (200 OK)
+GET {{baseUrl}}/api/clients?bornFrom=1990-01-01&bornTo=2000-12-31&limit=5
+Accept: application/json
+
+### 11. GET client statistics (200 OK)
+GET {{baseUrl}}/api/clients/stats
+Accept: application/json
+
+### 12. GET client by identity with URL-encoded '+' (%2B) (200 OK)
+GET {{baseUrl}}/api/clients/%2B380671112233
+Accept: application/json
+
+### 13. POST create valid client with Ukrainian text (201 Created + Location)
+POST {{baseUrl}}/api/clients
+Content-Type: application/json
+
+{
+  "phone": "+380679990011",
+  "name": "Богдана Шевчук",
+  "birthDate": "1997-09-21"
+}
+
+### 14. PUT update existing client (200 OK)
+PUT {{baseUrl}}/api/clients/%2B380679990011
+Content-Type: application/json
+
+{
+  "phone": "+380679990011",
+  "name": "Богдана Шевчук-Коваленко",
+  "birthDate": "1997-09-21"
+}
+
+### 15. DELETE client by identity (204 No Content)
+DELETE {{baseUrl}}/api/clients/%2B380679990011
+
+### ============================================================
+### ERROR SCENARIOS (400, 404, 405, 409, 415)
+### ============================================================
+
+### 16. 400 Bad Request - Validation failure (standard + custom @ValidServicePricing)
+POST {{baseUrl}}/api/services
+Content-Type: application/json
+
+{
+  "serviceCode": "BAD",
+  "name": "A",
+  "category": "FACIAL",
+  "durationMinutes": 120,
+  "price": 100.0
+}
+
+### 17. 400 Bad Request - Syntactically broken JSON
+POST {{baseUrl}}/api/services
+Content-Type: application/json
+
+{ "serviceCode": "SRV-X01", "name": "Broken"
+
+### 18. 400 Bad Request - Invalid query parameter (order=SIDEWAYS)
+GET {{baseUrl}}/api/services?order=SIDEWAYS
+
+### 19. 400 Bad Request - Unknown sort field
+GET {{baseUrl}}/api/services?sort=popularity
+
+### 20. 400 Bad Request - Invalid limit parameter
+GET {{baseUrl}}/api/services?limit=-5
+
+### 21. 400 Bad Request - PUT identity mismatch between path and body
+PUT {{baseUrl}}/api/services/SRV-H01
+Content-Type: application/json
+
+{
+  "serviceCode": "SRV-H02",
+  "name": "Mismatch",
+  "category": "HAIRCUT",
+  "durationMinutes": 45,
+  "price": 500.0
+}
+
+### 22. 404 Not Found - Missing item
+GET {{baseUrl}}/api/services/SRV-999
+
+### 23. 404 Not Found - Extra path segment
+GET {{baseUrl}}/api/services/SRV-H01/extra
+
+### 24. 404 Not Found - Unknown route
+GET {{baseUrl}}/api/unknown
+
+### 25. 405 Method Not Allowed - DELETE on collection
+DELETE {{baseUrl}}/api/services
+
+### 26. 405 Method Not Allowed - POST on item path
+POST {{baseUrl}}/api/services/SRV-H01
+Content-Type: application/json
+
+{
+  "serviceCode": "SRV-H01",
+  "name": "Classic Haircut",
+  "category": "HAIRCUT",
+  "durationMinutes": 45,
+  "price": 450.0
+}
+
+### 27. 409 Conflict - Duplicate identity on POST
+POST {{baseUrl}}/api/services
+Content-Type: application/json
+
+{
+  "serviceCode": "SRV-H01",
+  "name": "Duplicate Haircut",
+  "category": "HAIRCUT",
+  "durationMinutes": 45,
+  "price": 450.0
+}
+
+### 28. 415 Unsupported Media Type - text/plain on POST
+POST {{baseUrl}}/api/services
+Content-Type: text/plain
+
+SRV-X01,Plain Text,HAIRCUT,30,300.0

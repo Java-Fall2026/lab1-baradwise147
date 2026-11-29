@@ -85,4 +85,21 @@ public class AppConfig {
     public Path getRequiredPath(String key) {
         return Path.of(getRequired(key));
     }
+
+    /**
+     * Returns an integer parsed from a required configuration key.
+     *
+     * @param key property name
+     * @return parsed integer value
+     * @throws IllegalStateException if the key is missing, blank, or not a valid integer
+     */
+    public int getRequiredInt(String key) {
+        String raw = getRequired(key);
+        try {
+            return Integer.parseInt(raw);
+        } catch (NumberFormatException e) {
+            throw new IllegalStateException(
+                    "Invalid integer value for configuration key '" + key + "': " + raw, e);
+        }
+    }
 }
