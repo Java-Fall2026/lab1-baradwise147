@@ -1,6 +1,10 @@
 package ua.beauty.model;
 
-import ua.beauty.util.BeautyUtils;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Past;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 
 import java.time.LocalDate;
 import java.util.Comparator;
@@ -9,28 +13,34 @@ import java.util.Objects;
 /**
  * Immutable entity representing a client in the Beauty Salon.
  * Implemented as a record.
- * Validation and normalization are executed inside the compact constructor.
+ * Whitespace normalization happens in the compact constructor, while field constraints
+ * are declared via Jakarta Validation annotations so Jackson can deserialize invalid entries
+ * for centralized Bean Validation reporting.
  * Natural ordering compares by {@code name}, then {@code birthDate}, then {@code phone},
  * guaranteeing full consistency with the compiler-generated {@link #equals(Object)}.
  */
 public record BeautyClient(
+        @NotBlank(message = "Номер телефону клієнта не може бути порожнім")
+        @Pattern(regexp = "^\\+380\\d{9}$", message = "Номер телефону має відповідати формату +380XXXXXXXXX")
         String phone,
+
+        @NotBlank(message = "Ім'я клієнта не може бути порожнім")
+        @Size(min = 2, max = 60, message = "Ім'я клієнта має містити від 2 до 60 символів")
         String name,
+
+        @NotNull(message = "Дата народження клієнта є обов'язковою")
+        @Past(message = "Дата народження має бути в минулому")
         LocalDate birthDate
 ) implements Comparable<BeautyClient> {
 
     private static final Comparator<BeautyClient> NATURAL_ORDER =
-            Comparator.comparing(BeautyClient::name)
-                    .thenComparing(BeautyClient::birthDate)
-                    .thenComparing(BeautyClient::phone);
+            Comparator.comparing(BeautyClient::name, Comparator.nullsLast(String::compareTo))
+                    .thenComparing(BeautyClient::birthDate, Comparator.nullsLast(LocalDate::compareTo))
+                    .thenComparing(BeautyClient::phone, Comparator.nullsLast(String::compareTo));
 
     public BeautyClient {
-        phone = BeautyUtils.normalize(phone);
-        name = BeautyUtils.normalize(name);
-
-        BeautyUtils.validatePhone(phone);
-        BeautyUtils.validateName(name, "Client");
-        BeautyUtils.validateBirthDate(birthDate);
+        phone = (phone != null) ? phone.trim() : null;
+        name = (name != null) ? name.trim() : null;
     }
 
     /**

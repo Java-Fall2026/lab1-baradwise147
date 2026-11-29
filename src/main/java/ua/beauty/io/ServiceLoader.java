@@ -5,6 +5,7 @@ import org.slf4j.LoggerFactory;
 import ua.beauty.exception.InvalidDataException;
 import ua.beauty.model.BeautyService;
 import ua.beauty.model.ServiceCategory;
+import ua.beauty.util.BeautyUtils;
 
 import java.io.BufferedReader;
 import java.io.FileNotFoundException;
@@ -52,6 +53,11 @@ public class ServiceLoader {
             ServiceCategory category = ServiceCategory.valueOf(parts[2].trim().toUpperCase(Locale.ROOT));
             int durationMinutes = Integer.parseInt(parts[3].trim());
             double price = Double.parseDouble(parts[4].trim());
+
+            BeautyUtils.validateServiceCode(code);
+            BeautyUtils.validateName(name, "Service");
+            BeautyUtils.validateDurationMinutes(durationMinutes);
+            BeautyUtils.requirePositive(price, "Service price");
 
             return new BeautyService(code, name, category, durationMinutes, price);
         } catch (IllegalArgumentException | IndexOutOfBoundsException e) {
