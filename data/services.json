@@ -1,0 +1,121 @@
+[
+  {
+    "serviceCode": "SRV-H01",
+    "name": "Classic Haircut",
+    "category": "HAIRCUT",
+    "durationMinutes": 45,
+    "price": 450.0
+  },
+  {
+    "serviceCode": "SRV-H02",
+    "name": "Evening Styling",
+    "category": "HAIRCUT",
+    "durationMinutes": 60,
+    "price": 750.0
+  },
+  {
+    "serviceCode": "SRV-H03",
+    "name": "Keratin Restoration",
+    "category": "HAIRCUT",
+    "durationMinutes": 120,
+    "price": 1800.0
+  },
+  {
+    "serviceCode": "BAD-CODE",
+    "name": "A",
+    "category": "HAIRCUT",
+    "durationMinutes": 30,
+    "price": 300.0
+  },
+  {
+    "serviceCode": "SRV-M01",
+    "name": "Gel Manicure",
+    "category": "MANICURE",
+    "durationMinutes": 60,
+    "price": 550.0
+  },
+  {
+    "serviceCode": "SRV-M02",
+    "name": "French Manicure",
+    "category": "MANICURE",
+    "durationMinutes": 75,
+    "price": 650.0
+  },
+  {
+    "serviceCode": "SRV-M03",
+    "name": "Spa Pedicure",
+    "category": "MANICURE",
+    "durationMinutes": 90,
+    "price": 850.0
+  },
+  {
+    "serviceCode": "SRV-M04",
+    "name": "Express Polish",
+    "category": "MANICURE",
+    "durationMinutes": 5,
+    "price": 250.0
+  },
+  {
+    "serviceCode": "SRV-S01",
+    "name": "Aroma Massage",
+    "category": "MASSAGE",
+    "durationMinutes": 90,
+    "price": 1200.0
+  },
+  {
+    "serviceCode": "SRV-S02",
+    "name": "Hot Stone Massage",
+    "category": "MASSAGE",
+    "durationMinutes": 90,
+    "price": 1450.0
+  },
+  {
+    "serviceCode": "SRV-S03",
+    "name": "Negative Price Massage",
+    "category": "MASSAGE",
+    "durationMinutes": 60,
+    "price": -200.0
+  },
+  {
+    "serviceCode": "SRV-S04",
+    "name": "Back Relax Massage",
+    "category": "MASSAGE",
+    "durationMinutes": 45,
+    "price": 650.0
+  },
+  {
+    "serviceCode": "SRV-F01",
+    "name": "Facial Cleansing",
+    "category": "FACIAL",
+    "durationMinutes": 60,
+    "price": 950.0
+  },
+  {
+    "serviceCode": "SRV-F02",
+    "name": "Underpriced Full Spa Facial",
+    "category": "FACIAL",
+    "durationMinutes": 120,
+    "price": 150.0
+  },
+  {
+    "serviceCode": "SRV-F03",
+    "name": "Hydra Peel Treatment",
+    "category": "FACIAL",
+    "durationMinutes": 75,
+    "price": 1100.0
+  },
+  {
+    "serviceCode": "SRV-F04",
+    "name": "Collagen Face Mask",
+    "category": "FACIAL",
+    "durationMinutes": 45,
+    "price": 600.0
+  },
+  {
+    "serviceCode": "SRV-H01",
+    "name": "Duplicate Classic Haircut",
+    "category": "HAIRCUT",
+    "durationMinutes": 45,
+    "price": 480.0
+  }
+]

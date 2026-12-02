@@ -1,0 +1,12 @@
+[
+  {
+    "serviceCode": "SRV-H01",
+    "name": "Classic Haircut",
+    "category": "HAIRCUT",
+    "durationMinutes": 45,
+    "price": 450.0,
+  },
+  {
+    "serviceCode": "SRV-M01"
+    "name": "Missing Comma Broken Entry"
+]

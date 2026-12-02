@@ -1,15 +1,15 @@
-# Робота з AI (Лабораторна робота №5)
+# Робота з AI (Лабораторна робота №6)
 
 Для виконання роботи користувався AI-асистентом. Запити:
 
-1. «Як правильно успадкувати доменні репозиторії ServiceRepository та ClientRepository від GenericRepository і додати методи сортування через Stream API?»
-2. «Реалізуй Comparable<T> для BeautyService та BeautyClient з урахуванням узгодженості з equals».
-3. «Напиши методи пошуку, групування через Collectors.groupingBy та тести JUnit 5 для ЛР5».
+1. «Реалізуй узагальнений FileStorage<T> з підтримкою JSON і YAML через Jackson 2.x, enum DataFormat та серіалізацією дат у форматі ISO».
+2. «Напиши власну перехресну анотацію Jakarta Validation з ConstraintValidator для перевірки співвідношення ціни й тривалості послуги».
+3. «Створи DataLoader із LoadResult та тести JUnit 5 з @TempDir для перевірки відбраковки невалідних записів, дублікатів і пошкоджених файлів».
 
 **Що AI зробив неправильно або не так, як вимагає завдання, і як ви це помітили:**
-1. У `BeautyClient.compareTo()` AI спочатку порівнював лише поле `phone()`, хоча в `record` згенерований `equals()` перевіряє всі три поля (`phone`, `name`, `birthDate`), тому порушувалась узгодженість `compareTo` з `equals`.
-2. У методах `ServiceRepository` та `ClientRepository`, які повертають `Optional`, AI перевіряв наявність результату через зв'язку `if (result.isPresent()) ... result.get()` для логування, хоча в умові вимагається уникати такого стилю.
+1. Після прибирання ручних перевірок із конструктора `BeautyService` впали старі тести `ServiceLoaderTest` із ЛР3, бо CSV-парсер раніше покладався на виключення конструктора при некоректній ціні чи тривалості.
+2. У початковому варіанті `BeautyService` поле `createdAt` серіалізувалося в JSON разом із доменними полями, що створювало зайві службові дані у файлах і ламало порівняння після збереження.
 
 **Що виправили самостійно і чому:**
-1. Переписав `compareTo` у `BeautyClient` через ланцюжок `Comparator.comparing(BeautyClient::name).thenComparing(BeautyClient::birthDate).thenComparing(BeautyClient::phone)`, щоб `compareTo == 0` гарантовано збігався з `equals() == true`.
-2. Замінив перевірку `isPresent() + get()` на `result.ifPresentOrElse(...)`, а в `Main` розпакував відсутні значення через `map().orElse()` та `orElseGet()`.
+1. Переніс виклики `BeautyUtils` безпосередньо в `ServiceLoader.parseLine(...)`, залишивши конструктор `BeautyService` відкритим для десеріалізації Jackson і зберігши працездатність тестів ЛР3.
+2. Позначив `createdAt` анотацією `@JsonIgnore`, щоб у JSON/YAML зберігалися лише доменні поля послуги.
