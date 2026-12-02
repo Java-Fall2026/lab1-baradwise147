@@ -6,21 +6,21 @@ import ua.beauty.exception.DuplicateIdentityException;
 
 import java.util.Collection;
 import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 
 /**
- * Generic in-memory repository backed by a {@link LinkedHashMap}.
+ * Thread-safe generic in-memory repository backed by a {@link ConcurrentHashMap}.
  *
- * <p>LinkedHashMap is chosen deliberately: it preserves insertion order so that
- * {@link #findAll()} always returns items in the order they were added, which makes
- * the output reproducible and easier to reason about during testing and benchmarking.</p>
+ * <p>Uses atomic map operations ({@link ConcurrentHashMap#putIfAbsent},
+ * {@link ConcurrentHashMap#replace(Object, Object)}, {@link ConcurrentHashMap#remove(Object)})
+ * so concurrent HTTP requests cannot race between checking key existence and writing.</p>
  *
  * <p>The repository does not require any shared base class or interface from the stored
- * entities — uniqueness is enforced solely through the provided {@link IdentityExtractor}.</p>
+ * entities — uniqueness is enforced solely through the private {@link IdentityExtractor}.</p>
  *
  * @param <T> the type of items stored in this repository
  */
@@ -28,8 +28,8 @@ public class GenericRepository<T> {
 
     private static final Logger log = LoggerFactory.getLogger(GenericRepository.class);
 
-    /** Backing store: identity → item. LinkedHashMap preserves insertion order. */
-    private final Map<String, T> store = new LinkedHashMap<>();
+    /** Thread-safe backing store: identity -> item. */
+    private final Map<String, T> store = new ConcurrentHashMap<>();
 
     private final Class<T> type;
     private final IdentityExtractor<T> extractor;
@@ -38,7 +38,7 @@ public class GenericRepository<T> {
      * Creates a new repository for items of the given type.
      *
      * @param type      runtime class of the stored items; used in exception messages
-     * @param extractor lambda that maps an item to its unique identity string
+     * @param extractor extractor that maps an item to its unique identity string
      */
     public GenericRepository(Class<T> type, IdentityExtractor<T> extractor) {
         if (type == null || extractor == null) {
@@ -49,7 +49,19 @@ public class GenericRepository<T> {
     }
 
     /**
-     * Adds an item to the repository.
+     * Extracts and validates the unique identity of the given item without exposing
+     * the private {@link IdentityExtractor} field.
+     *
+     * @param item item whose identity should be extracted
+     * @return non-blank identity string
+     * @throws IllegalArgumentException if {@code item} is null or its identity is blank
+     */
+    public String identityOf(T item) {
+        return extractIdentity(item);
+    }
+
+    /**
+     * Atomically adds an item to the repository if its identity is not already present.
      *
      * @param item item to add; must not be null and must have a non-blank identity
      * @throws IllegalArgumentException   if {@code item} is null or its identity is blank
@@ -57,15 +69,14 @@ public class GenericRepository<T> {
      */
     public void add(T item) {
         String identity = extractIdentity(item);
-        if (store.containsKey(identity)) {
+        if (store.putIfAbsent(identity, item) != null) {
             throw new DuplicateIdentityException(identity, type.getSimpleName());
         }
-        store.put(identity, item);
         log.info("Added {} with identity '{}'", type.getSimpleName(), identity);
     }
 
     /**
-     * Adds an item only if no item with the same identity already exists.
+     * Atomically adds an item only if no item with the same identity already exists.
      *
      * @param item item to add
      * @return {@code true} if the item was added, {@code false} if a duplicate was found
@@ -73,13 +84,30 @@ public class GenericRepository<T> {
      */
     public boolean addIfAbsent(T item) {
         String identity = extractIdentity(item);
-        if (store.containsKey(identity)) {
+        if (store.putIfAbsent(identity, item) != null) {
             log.warn("Skipped duplicate {} with identity '{}'", type.getSimpleName(), identity);
             return false;
         }
-        store.put(identity, item);
         log.info("Added {} with identity '{}'", type.getSimpleName(), identity);
         return true;
+    }
+
+    /**
+     * Atomically replaces an existing item with the same identity.
+     * If no item with that identity exists, nothing is added and {@code false} is returned.
+     *
+     * @param item replacement item; must not be null and must have a non-blank identity
+     * @return {@code true} if an existing item was replaced, {@code false} if absent
+     * @throws IllegalArgumentException if {@code item} is null or its identity is blank
+     */
+    public boolean replace(T item) {
+        String identity = extractIdentity(item);
+        if (store.replace(identity, item) != null) {
+            log.info("Replaced {} with identity '{}'", type.getSimpleName(), identity);
+            return true;
+        }
+        log.warn("Cannot replace: no {} found with identity '{}'", type.getSimpleName(), identity);
+        return false;
     }
 
     /**
@@ -97,13 +125,13 @@ public class GenericRepository<T> {
     }
 
     /**
-     * Removes the item with the given identity.
+     * Atomically removes the item with the given identity.
      *
      * @param identity identity of the item to remove
      * @return {@code true} if the item was removed, {@code false} if it was not found
      */
     public boolean removeByIdentity(String identity) {
-        if (store.remove(identity) != null) {
+        if (identity != null && store.remove(identity) != null) {
             log.info("Removed {} with identity '{}'", type.getSimpleName(), identity);
             return true;
         }
@@ -118,7 +146,7 @@ public class GenericRepository<T> {
      * @return an {@link Optional} containing the found item, or empty if not present
      */
     public Optional<T> findByIdentity(String identity) {
-        T found = store.get(identity);
+        T found = (identity == null) ? null : store.get(identity);
         if (found == null) {
             log.warn("Not found: no {} with identity '{}'", type.getSimpleName(), identity);
         }
@@ -126,7 +154,7 @@ public class GenericRepository<T> {
     }
 
     /**
-     * Returns an unmodifiable snapshot of all stored items in insertion order.
+     * Returns an unmodifiable snapshot of all stored items.
      * External code cannot modify the repository through the returned list.
      *
      * @return unmodifiable list of all items
@@ -211,13 +239,6 @@ public class GenericRepository<T> {
     // Internal helpers
     // -------------------------------------------------------------------------
 
-    /**
-     * Extracts and validates the identity of the given item.
-     *
-     * @param item the item whose identity should be extracted
-     * @return non-blank identity string
-     * @throws IllegalArgumentException if {@code item} is null or its identity is blank
-     */
     private String extractIdentity(T item) {
         if (item == null) {
             throw new IllegalArgumentException(type.getSimpleName() + " item must not be null");
