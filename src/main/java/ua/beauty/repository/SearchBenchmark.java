@@ -3,7 +3,9 @@ package ua.beauty.repository;
 import ua.beauty.model.BeautyService;
 import ua.beauty.model.ServiceCategory;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 /**
@@ -14,81 +16,117 @@ import java.util.Optional;
  * <ol>
  *   <li>Target is the first element (best case for linear scan)</li>
  *   <li>Target is the last element (worst case for linear scan)</li>
- *   <li>Target is absent (worst case for both, full traversal for list)</li>
+ *   <li>Target is absent (full traversal for linear scan)</li>
  * </ol>
  *
- * <p>Each measurement repeats {@value #RUNS} times after a warm-up pass;
- * the minimum run time is reported to reduce JIT noise.</p>
+ * <p>All three scenarios are warmed up thoroughly before timing. Because a single Map lookup
+ * is shorter than the timer tick, each run measures a batch of lookups ({@value #MAP_BATCH} for Map,
+ * {@value #LIST_BATCH} for List) and divides by the batch size. The median across {@value #RUNS}
+ * runs is reported.</p>
  */
 public class SearchBenchmark {
 
     private static final int SIZE = 100_000;
+    private static final int MAP_WARMUP = 20_000;
+    private static final int LIST_WARMUP = 50;
+    private static final int MAP_BATCH = 50_000;
+    private static final int LIST_BATCH = 100;
     private static final int RUNS = 7;
+
+    /** Prevents JIT dead-code elimination of benchmarked lookups. */
+    private static volatile int blackhole;
 
     public static void main(String[] args) {
         System.out.println("=== SearchBenchmark: Map vs List, N=" + SIZE + " ===\n");
 
         // Build repository and extract the flat list once — before any timing
         GenericRepository<BeautyService> repo = buildRepository(SIZE);
-        List<BeautyService> list = repo.findAll();      // snapshot taken once
+        List<BeautyService> list = repo.findAll();
         IdentityExtractor<BeautyService> extractor = BeautyService::getServiceCode;
 
         String firstId  = list.get(0).getServiceCode();
         String lastId   = list.get(SIZE - 1).getServiceCode();
         String absentId = "SRV-MISSING";
 
-        // Warm-up (not measured)
-        for (int i = 0; i < 3; i++) {
-            repo.findByIdentity(firstId);
-            linearSearch(list, firstId, extractor);
-        }
+        // Warm-up all three scenarios for both Map and List
+        warmUp(repo, list, extractor, firstId, lastId, absentId);
 
-        System.out.printf("%-30s %12s %12s%n", "Scenario", "Map (ns)", "List (ns)");
-        System.out.println("-".repeat(56));
+        System.out.printf("%-30s %14s %14s%n", "Scenario", "Map (ns/op)", "List (ns/op)");
+        System.out.println("-".repeat(60));
 
-        measure("First element (best case)",  repo, list, firstId,  extractor);
-        measure("Last element (worst case)",  repo, list, lastId,   extractor);
-        measure("Absent element (miss)",      repo, list, absentId, extractor);
+        measure("First element (best case)", repo, list, firstId,  extractor, MAP_BATCH, MAP_BATCH);
+        measure("Last element (worst case)", repo, list, lastId,   extractor, MAP_BATCH, LIST_BATCH);
+        measure("Absent element (miss)",     repo, list, absentId, extractor, MAP_BATCH, LIST_BATCH);
 
         System.out.println();
         System.out.println("Conclusion:");
-        System.out.println("  Map lookup is O(1) and stays near-constant across all scenarios.");
-        System.out.println("  List scan is O(n): fastest for the first element,");
-        System.out.println("  but up to ~" + SIZE + "x slower for last/absent elements.");
-        System.out.println("  For large collections, GenericRepository (LinkedHashMap) is the");
-        System.out.println("  right choice whenever identity-based lookup is the primary operation.");
+        System.out.println("  Map lookup is O(1) and takes nearly the same time across all three scenarios.");
+        System.out.println("  List linear scan is O(n): comparable to Map for the first element,");
+        System.out.println("  but orders of magnitude slower for the last and absent elements.");
     }
 
-    // -------------------------------------------------------------------------
-    // Helpers
-    // -------------------------------------------------------------------------
+    private static void warmUp(GenericRepository<BeautyService> repo,
+                               List<BeautyService> list,
+                               IdentityExtractor<BeautyService> extractor,
+                               String... targetIds) {
+        int sink = 0;
+        for (String id : targetIds) {
+            for (int i = 0; i < MAP_WARMUP; i++) {
+                if (repo.findByIdentity(id).isPresent()) {
+                    sink++;
+                }
+            }
+            for (int i = 0; i < LIST_WARMUP; i++) {
+                if (linearSearch(list, id, extractor).isPresent()) {
+                    sink++;
+                }
+            }
+        }
+        blackhole = sink;
+    }
 
     private static void measure(String label,
                                 GenericRepository<BeautyService> repo,
                                 List<BeautyService> list,
                                 String identity,
-                                IdentityExtractor<BeautyService> extractor) {
-        long mapMin  = Long.MAX_VALUE;
-        long listMin = Long.MAX_VALUE;
+                                IdentityExtractor<BeautyService> extractor,
+                                int mapBatch,
+                                int listBatch) {
+        double[] mapSamples = new double[RUNS];
+        double[] listSamples = new double[RUNS];
+        int sink = 0;
 
-        for (int i = 0; i < RUNS; i++) {
+        for (int run = 0; run < RUNS; run++) {
             long t0 = System.nanoTime();
-            repo.findByIdentity(identity);
+            for (int i = 0; i < mapBatch; i++) {
+                if (repo.findByIdentity(identity).isPresent()) {
+                    sink++;
+                }
+            }
             long t1 = System.nanoTime();
-            linearSearch(list, identity, extractor);
+
+            for (int i = 0; i < listBatch; i++) {
+                if (linearSearch(list, identity, extractor).isPresent()) {
+                    sink++;
+                }
+            }
             long t2 = System.nanoTime();
 
-            mapMin  = Math.min(mapMin,  t1 - t0);
-            listMin = Math.min(listMin, t2 - t1);
+            mapSamples[run] = (double) (t1 - t0) / mapBatch;
+            listSamples[run] = (double) (t2 - t1) / listBatch;
         }
+        blackhole = sink;
 
-        System.out.printf("%-30s %12d %12d%n", label, mapMin, listMin);
+        Arrays.sort(mapSamples);
+        Arrays.sort(listSamples);
+        double mapMedian = mapSamples[RUNS / 2];
+        double listMedian = listSamples[RUNS / 2];
+
+        System.out.printf(Locale.ROOT, "%-30s %14.1f %14.1f%n", label, mapMedian, listMedian);
     }
 
     /**
      * Generic linear search over a list using an {@link IdentityExtractor}.
-     * This method is intentionally not part of {@link GenericRepository};
-     * it simulates what callers would have to do if the repository exposed only a list.
      *
      * @param items     the list to scan
      * @param identity  the identity to look for

@@ -8,8 +8,9 @@ import java.util.Objects;
 /**
  * Mutable entity representing a service provided by the Beauty Salon.
  * Remains a class because {@code price} is mutable (✎).
+ * Natural ordering is defined by {@code serviceCode}, which is consistent with {@link #equals(Object)}.
  */
-public final class BeautyService {
+public final class BeautyService implements Comparable<BeautyService> {
 
     private final String serviceCode;
     private final String name;
@@ -72,6 +73,19 @@ public final class BeautyService {
     public final void setPrice(double price) {
         BeautyUtils.requirePositive(price, "Service price");
         this.price = price;
+    }
+
+    /**
+     * Compares services by their unique {@code serviceCode}.
+     * Consistent with {@link #equals(Object)}: returns 0 if and only if service codes are equal.
+     *
+     * @param other another service to compare with
+     * @return negative, zero, or positive integer per {@link Comparable} contract
+     */
+    @Override
+    public int compareTo(BeautyService other) {
+        Objects.requireNonNull(other, "Cannot compare BeautyService to null");
+        return this.serviceCode.compareTo(other.serviceCode);
     }
 
     @Override
